@@ -39,4 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-https://github.com/javeriarajpoot69-coder/page-1-app.git
+
+.vercel
+.env*
