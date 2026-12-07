@@ -6,6 +6,7 @@
 // - after adding, the button turns green and a panel offers "View cart"
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import ProductDetails from './details';
 
 type Variant = { id: number; sku: string; size: string | null; colour: string | null; available: number };
 
@@ -137,6 +138,8 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
           </div>
         </div>
       )}
+
+      <ProductDetails />
     </div>
   );
 }
