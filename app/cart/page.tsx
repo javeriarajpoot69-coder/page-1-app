@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { createClient } from '@/app/lib/supabase/client';
 import { formatMoney, type Currency } from '@/app/lib/format';
 import { pkrToGbp } from '@/app/lib/pricing';
+import { useRegion } from '@/app/lib/region';
 
 type CartLine = { variant_id: number; qty: number };
 type StockRow = { on_hand: number; reserved: number };
@@ -69,7 +70,7 @@ export default function CartPage() {
   const [loading, setLoading] = useState(true);
   const [notices, setNotices] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const [country, setCountry] = useState<'PK' | 'UK'>('PK');
+  const [country, setCountry] = useRegion(); // same choice as the header dropdown
   const [rate, setRate] = useState<{ value: number; ageHours: number } | null>(null);
   const [margin, setMargin] = useState(1.02);
   const [promoInput, setPromoInput] = useState('');
@@ -240,7 +241,7 @@ export default function CartPage() {
         <nav className="text-xs uppercase tracking-widest text-stone-500">
           <Link href="/" className="hover:text-rose-700">Home</Link> <span className="mx-2">/</span> <span className="text-stone-900">Cart</span>
         </nav>
-        <h1 className="mt-3 font-serif text-4xl text-stone-900">Your cart</h1>
+        <h1 className="mt-3 font-serif text-4xl text-stone-900">Shopping bag</h1>
         <p className="mt-1 text-sm text-stone-500">{itemCount} {itemCount === 1 ? 'item' : 'items'}</p>
 
         {error && <p className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">{error}</p>}
@@ -272,10 +273,10 @@ export default function CartPage() {
                   const maxQty = Math.min(l.available, MAX_PER_ORDER);
                   return (
                     <div key={l.variantId} className="flex gap-5 p-5">
-                      <Link href={`/product/${l.productCode}`} className="h-28 w-24 shrink-0 overflow-hidden rounded-xl bg-stone-200">
+                      <Link href={`/product/${l.productCode}`} className="h-28 w-24 shrink-0 overflow-hidden rounded-xl bg-stone-100">
                         {l.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={l.image} alt={l.name} className="h-full w-full object-cover transition duration-500 hover:scale-105" />
+                          <img src={l.image} alt={l.name} className="h-full w-full object-contain p-1 transition duration-500 hover:scale-105" />
                         ) : (
                           <div className="flex h-full items-center justify-center font-serif text-2xl text-stone-400">{l.name.charAt(0)}</div>
                         )}
@@ -408,10 +409,17 @@ export default function CartPage() {
                 Prices include tax. Bundle and loyalty discounts are applied at checkout, which may lower your delivery charge.
               </p>
 
-              <Link href="/checkout"
-                className="block w-full rounded-full bg-rose-700 px-4 py-3.5 text-center text-sm font-semibold text-white transition hover:bg-rose-600">
-                Checkout
-              </Link>
+              {country === 'UK' && ukBlocked ? (
+                <button type="button" disabled
+                  className="w-full cursor-not-allowed rounded-full bg-stone-300 px-4 py-3.5 text-sm font-semibold text-white">
+                  UK checkout unavailable
+                </button>
+              ) : (
+                <Link href="/checkout"
+                  className="block w-full rounded-full bg-stone-900 px-4 py-3.5 text-center text-sm font-semibold text-white transition hover:bg-rose-700">
+                  Proceed to checkout
+                </Link>
+              )}
 
               <p className="flex items-center justify-center gap-2 text-xs text-stone-500">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-4 w-4">

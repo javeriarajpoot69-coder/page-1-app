@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/app/lib/supabase/client';
 import { formatMoney } from '@/app/lib/format';
+import { useRegion } from '@/app/lib/region';
 
 type CartLine = { variant_id: number; qty: number };
 type QuoteLine = {
@@ -55,7 +56,7 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
   const [items, setItems] = useState<CartLine[]>([]);
-  const [country, setCountry] = useState<'PK' | 'UK'>('PK');
+  const [country, setCountry] = useRegion(); // same choice as the header dropdown
   const [payment, setPayment] = useState<Payment>('card');
   const [promoInput, setPromoInput] = useState('');
   const [promo, setPromo] = useState('');
@@ -78,7 +79,6 @@ export default function CheckoutPage() {
       setLoggedIn(true);
       const { data: profile } = await supabase.from('profiles').select('full_name, mobile, region').eq('id', data.user.id).single();
       if (profile) {
-        setCountry(profile.region === 'UK' ? 'UK' : 'PK');
         setAddress((a) => ({ ...a, full_name: profile.full_name ?? '', phone: profile.mobile ?? '' }));
       }
       setItems(readCart());
@@ -217,7 +217,7 @@ export default function CheckoutPage() {
     <main className="min-h-screen bg-stone-50 pb-20">
       <div className="mx-auto max-w-6xl px-6 pt-10">
         <nav className="text-xs uppercase tracking-widest text-stone-500">
-          <Link href="/cart" className="hover:text-rose-700">cart</Link> <span className="mx-2">/</span> <span className="text-stone-900">Checkout</span>
+          <Link href="/cart" className="hover:text-rose-700">Bag</Link> <span className="mx-2">/</span> <span className="text-stone-900">Checkout</span>
         </nav>
         <h1 className="mt-3 font-serif text-4xl text-stone-900">Checkout</h1>
 

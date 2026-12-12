@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
 import { Suspense } from 'react';
-import Header from './components/Header';
+import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import Header from './components/Header';
+import Footer from './components/Footer';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -16,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: 'Metro Shoes',
-  description: 'Metro Shoes online store',
+  description: 'Metro Shoes online store.',
 };
 
 export default function RootLayout({
@@ -31,6 +32,7 @@ export default function RootLayout({
           <Header />
         </Suspense>
         {children}
+        <Footer />
       </body>
     </html>
   );

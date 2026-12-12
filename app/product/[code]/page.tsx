@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/server';
-import { formatMoney } from '@/app/lib/format';
+import Price from '@/app/components/Price';
 import ProductOptions from './option';
 
 type StockRow = { on_hand: number; reserved: number };
@@ -74,10 +74,10 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2">
-        <div className="flex h-80 items-center justify-center rounded-xl bg-rose-50 text-7xl font-bold text-rose-300">
+        <div className="flex min-h-80 items-center justify-center rounded-xl bg-stone-100 p-3 text-7xl font-bold text-stone-300">
           {p.image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.image_url} alt={p.name} className="h-full w-full rounded-xl object-cover" />
+            <img src={p.image_url} alt={p.name} className="max-h-[560px] w-full rounded-lg object-contain" />
           ) : (
             p.name.charAt(0)
           )}
@@ -90,11 +90,11 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
           <p className="mt-4 text-2xl">
             {onSale ? (
               <>
-                <span className="font-bold text-rose-700">{formatMoney(p.sale_price_pkr)}</span>{' '}
-                <span className="text-base text-gray-400 line-through">{formatMoney(p.price_pkr)}</span>
+                <Price pkr={p.sale_price_pkr} className="font-bold text-rose-700" />{' '}
+                <Price pkr={p.price_pkr} className="text-base text-gray-400 line-through" />
               </>
             ) : (
-              <span className="font-bold text-gray-900">{formatMoney(p.price_pkr)}</span>
+              <Price pkr={p.price_pkr} className="font-bold text-gray-900" />
             )}
           </p>
           <p className="text-xs text-gray-500">Price includes tax.</p>

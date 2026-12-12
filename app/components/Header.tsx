@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { createClient } from '@/app/lib/supabase/server';
 import LogoutButton from './LogoutButton';
+import CartCount from './CartCount';
+import RegionSelect from './RegionSelect';
 
 function Icon({ d }: { d: string }) {
   return (
@@ -17,7 +19,7 @@ const USER_ICON = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0';
 const BAG_ICON = 'M6 8h12l-1 13H7L6 8zM9 8V6a3 3 0 0 1 6 0v2';
 
 export default async function Header() {
-    await connection(); // always build the header fresh, because it shows whether the user is logged in
+  await connection(); // always build the header fresh, because it shows whether the user is logged in
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   const user = data.user;
@@ -65,8 +67,12 @@ export default async function Header() {
                 </Link>
               </>
             )}
+            <RegionSelect />
             <Link href="/cart" className="flex items-center gap-2 transition hover:text-rose-700" title="Cart">
-              <Icon d={BAG_ICON} />
+              <span className="relative">
+                <Icon d={BAG_ICON} />
+                <CartCount />
+              </span>
               <span className="hidden text-sm md:inline">Cart</span>
             </Link>
           </div>

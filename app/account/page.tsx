@@ -85,19 +85,26 @@ export default async function AccountPage() {
 
           {orders && orders.length > 0 ? (
             <div className="divide-y divide-stone-200 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
+              <div className="hidden grid-cols-[1.4fr_1fr_8rem] gap-x-4 bg-stone-50 px-6 py-2.5 text-[11px] font-semibold uppercase tracking-widest text-stone-500 sm:grid">
+                <span>Order</span>
+                <span>Status</span>
+                <span className="text-right">Total</span>
+              </div>
               {orders.map((o) => (
                 <Link key={o.order_number} href={`/account/orders/${o.order_number}`}
-                  className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 transition hover:bg-stone-50">
+                  className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-6 py-4 transition hover:bg-stone-50 sm:grid-cols-[1.4fr_1fr_8rem]">
                   <div>
                     <p className="font-medium text-stone-900">{o.order_number}</p>
                     <p className="text-xs text-stone-500">
                       {new Date(o.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </p>
                   </div>
-                  <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
-                    {STATUS_TEXT[o.status] ?? o.status}
+                  <span className="order-3 col-span-2 justify-self-start sm:order-none sm:col-span-1">
+                    <span className="inline-block w-44 rounded-full bg-stone-100 px-3 py-1 text-center text-xs font-medium text-stone-700">
+                      {STATUS_TEXT[o.status] ?? o.status}
+                    </span>
                   </span>
-                  <p className="font-semibold text-stone-900">{formatMoney(Number(o.order_total), o.currency)}</p>
+                  <p className="text-right font-semibold tabular-nums text-stone-900">{formatMoney(Number(o.order_total), o.currency)}</p>
                 </Link>
               ))}
             </div>

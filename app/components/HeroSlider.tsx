@@ -52,7 +52,7 @@ export default function HeroSlider({ onShop, onSale }: { onShop: () => void; onS
           className={`absolute inset-0 transition-opacity duration-1000 ${i === current ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={s.image} alt=""
-            className={`h-full w-full object-cover transition-transform duration-[6000ms] ease-out ${i === current ? 'scale-110' : 'scale-100'}`} />
+            className={`h-full w-full object-cover transition-transform duration-[6000ms] ease-out ${i === current ? 'scale-100' : 'scale-100'}`} />
           <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/10" />
           <div className="absolute inset-0 mx-auto flex max-w-6xl items-center px-6">
             <div className={`max-w-lg transition duration-700 ${i === current ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'}`}>

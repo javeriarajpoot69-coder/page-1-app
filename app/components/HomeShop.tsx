@@ -3,7 +3,7 @@
 // and a product grid with tabs, search, "on sale" / "in stock only" filters and sorting.
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { formatMoney } from '@/app/lib/format';
+import Price from './Price';
 import HeroSlider from './HeroSlider';
 
 export type ShopCategory = { id: number; name: string; slug: string; parent_id: number | null; sort: number };
@@ -182,11 +182,11 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
               const low = !out && p.available <= 5;
               return (
                 <Link key={p.id} href={`/product/${p.code}`} className="group block">
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-stone-200">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-stone-100">
                     {p.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={p.image} alt={p.name}
-                        className={`h-full w-full object-cover transition duration-700 group-hover:scale-105 ${out ? 'grayscale' : ''}`} />
+                        className={`h-full w-full object-contain p-2 transition duration-700 group-hover:scale-105 ${out ? 'grayscale' : ''}`} />
                     ) : (
                       <div className="flex h-full items-center justify-center font-serif text-3xl text-stone-400">{p.name.charAt(0)}</div>
                     )}
@@ -203,10 +203,9 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
                   <p className="mt-3 text-[11px] uppercase tracking-widest text-stone-500">{p.categoryName}</p>
                   <h3 className="mt-1 text-sm font-medium text-stone-900 group-hover:text-rose-700">{p.name}</h3>
                   <div className="mt-1 flex items-baseline gap-2 text-sm">
-                    <span className={p.salePrice !== null ? 'font-semibold text-rose-700' : 'font-semibold text-stone-900'}>
-                      {formatMoney(p.salePrice ?? p.price, 'PKR')}
-                    </span>
-                    {p.salePrice !== null && <span className="text-xs text-stone-400 line-through">{formatMoney(p.price, 'PKR')}</span>}
+                    <Price pkr={p.salePrice ?? p.price}
+                      className={p.salePrice !== null ? 'font-semibold text-rose-700' : 'font-semibold text-stone-900'} />
+                    {p.salePrice !== null && <Price pkr={p.price} className="text-xs text-stone-400 line-through" />}
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500">
                     <span className={`h-1.5 w-1.5 rounded-full ${out ? 'bg-stone-400' : low ? 'bg-amber-500' : 'bg-emerald-600'}`} />
