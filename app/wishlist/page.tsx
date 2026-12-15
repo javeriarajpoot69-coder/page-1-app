@@ -17,11 +17,11 @@ type Item = {
   } | null;
 };
 
-function inStock(p: NonNullable<Item['products']>): boolean {
-  return (p.variants ?? []).some((v) => {
+function stockOf(p: NonNullable<Item['products']>): number {
+  return (p.variants ?? []).reduce((sum, v) => {
     const rows = Array.isArray(v.stock) ? v.stock : v.stock ? [v.stock] : [];
-    return rows.some((s) => s.on_hand - s.reserved > 0);
-  });
+    return sum + rows.reduce((t, s) => t + Math.max(s.on_hand - s.reserved, 0), 0);
+  }, 0);
 }
 
 export default function WishlistPage() {
@@ -88,7 +88,7 @@ export default function WishlistPage() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {visible.map((i) => {
               const p = i.products!;
-              const available = inStock(p);
+              const available = stockOf(p);
               return (
                 <div key={i.product_id} className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
                   <Link href={`/product/${p.product_code}`} className="flex aspect-square items-center justify-center bg-stone-100 p-2">
@@ -111,7 +111,9 @@ export default function WishlistPage() {
                         <Price pkr={p.price_pkr} className="font-semibold text-stone-900" />
                       )}
                     </p>
-                    <p className={`mt-1 text-xs ${available ? 'text-emerald-700' : 'text-amber-700'}`}>{available ? 'In stock' : 'Out of stock'}</p>
+                    <p className={`mt-1 text-xs ${available > 5 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {available === 0 ? 'Out of stock' : available <= 5 ? `Only ${available} left in stock` : `${available} in stock`}
+                    </p>
                     <div className="mt-auto flex gap-2 pt-4">
                       <Link href={`/product/${p.product_code}`} className="flex-1 rounded-full bg-stone-900 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-rose-700">View</Link>
                       <button onClick={() => remove(i.product_id)} className="rounded-full px-3 py-2 text-xs font-semibold text-stone-700 ring-1 ring-stone-300 hover:bg-stone-100">Remove</button>

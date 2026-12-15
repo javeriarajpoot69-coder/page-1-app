@@ -80,7 +80,9 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
     : leftNow <= 5 ? `Only ${leftNow} left in stock` : `${leftNow} in stock`;
   const stockColour = !selected ? '' : leftNow <= 0 ? 'bg-stone-400'
     : leftNow <= 5 ? 'bg-amber-500' : 'bg-emerald-600';
-  const canAdd = !!selected && leftNow > 0;
+  // per-order limit: at most 5 of the same size / colour in one order (Annexe A3)
+  const lineFull = !!selected && inCart(selected.id) >= MAX_PER_ORDER;
+  const canAdd = !!selected && leftNow > 0 && !lineFull;
   const qtyMax = Math.max(1, Math.min(leftNow, maxQty - (selected ? inCart(selected.id) : 0)));
 
   return (
@@ -129,6 +131,11 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
           <span className={`h-2 w-2 rounded-full ${stockColour}`} />{stockText}
         </p>
       )}
+      {lineFull && leftNow > 0 && (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          You already have {MAX_PER_ORDER} of this size and colour in your cart, the most allowed in one order.
+        </p>
+      )}
 
       <div className="flex items-stretch gap-3">
         <div className="flex items-center rounded-full ring-1 ring-stone-300">
@@ -141,7 +148,7 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
         <button type="button" onClick={addToCart} disabled={!!selected && !canAdd}
           className={`flex-1 rounded-full px-6 text-sm font-semibold text-white transition duration-300 disabled:cursor-not-allowed disabled:bg-stone-300 ${
             justAdded ? 'bg-emerald-600' : 'bg-stone-900 hover:bg-rose-700'}`}>
-          {justAdded ? '✓ Added to cart' : selected && allInCart ? 'All in your cart' : selected && !canAdd ? 'Out of stock' : 'Add to cart'}
+          {justAdded ? '✓ Added to cart' : selected && allInCart ? 'All in your cart' : lineFull ? `Maximum ${MAX_PER_ORDER} in cart` : selected && !canAdd ? 'Out of stock' : 'Add to cart'}
         </button>
       </div>
 

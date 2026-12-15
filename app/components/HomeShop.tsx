@@ -93,6 +93,8 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
     return m;
   }, [products, cart]);
   const left = (p: ShopProduct) => leftFor.get(p.id) ?? p.available;
+  // how many of this product are already in the customer's cart
+  const inCartOf = (p: ShopProduct) => p.variants.reduce((sum, v) => sum + Math.min(cart.get(v.id) ?? 0, v.available), 0);
 
   const mains = categories.filter((c) => c.parent_id === null);
 
@@ -322,6 +324,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500">
                     <span className={`h-1.5 w-1.5 rounded-full ${out ? 'bg-stone-400' : low ? 'bg-amber-500' : 'bg-emerald-600'}`} />
                     {allInCart ? 'All available stock is in your cart' : out ? 'Out of stock' : low ? `Only ${n} left in stock` : `${n} in stock`}
+                    {!out && inCartOf(p) > 0 && <span className="text-stone-400">· {inCartOf(p)} in your cart</span>}
                   </p>
                 </Link>
               );

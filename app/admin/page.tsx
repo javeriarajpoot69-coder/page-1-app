@@ -303,6 +303,8 @@ export default function AdminPage() {
       // time spent in each stage
       let start = o.created_at;
       for (const h of hist) {
+        // the first history row only records that the order was placed: it ends no stage
+        if (h.old_status === null && h.new_status === 'awaiting_confirmation') { start = h.created_at; continue; }
         const stage = h.old_status ?? 'awaiting_confirmation';
         if (STAGE_NAME[stage]) {
           const t = stageTotals.get(stage) ?? { total: 0, count: 0 };
@@ -313,7 +315,7 @@ export default function AdminPage() {
         start = h.created_at;
       }
 
-      if (o.status === 'cancelled') continue; // cancelled orders are not sales
+      if (o.status === 'cancelled' || o.status === 'refunded') continue; // cancelled and refunded orders are not sales
       for (const it of o.order_items ?? []) {
         const pid = one(it.variants)?.product_id;
         const p = pid ? productById.get(pid) : undefined;
@@ -665,7 +667,7 @@ export default function AdminPage() {
                 <option value={3650}>All time</option>
               </select>
             </div>
-            <p className="mt-2 text-sm text-stone-500">All money is shown in PKR (UK orders use the rate locked at checkout). Cancelled orders are not counted as sales.</p>
+            <p className="mt-2 text-sm text-stone-500">All money is shown in PKR (UK orders use the rate locked at checkout). Cancelled and refunded orders are not counted as sales.</p>
 
             {/* confirmed vs cancelled */}
             <div className="mt-6 grid gap-4 sm:grid-cols-4">
