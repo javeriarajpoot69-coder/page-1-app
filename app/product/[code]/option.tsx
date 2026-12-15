@@ -4,7 +4,8 @@
 // - out-of-stock variants cannot be added
 // - quantity is limited to the available stock and 5 per order
 // - after adding, the button turns green and a panel offers "View cart"
-import { useMemo, useState } from 'react';
+// - the stock shown takes away what is already in this customer's cart (tutor feedback)
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ProductDetails from './details';
 
@@ -23,6 +24,24 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
   const [added, setAdded] = useState<{ qty: number; total: number; limited: boolean } | null>(null);
   const [justAdded, setJustAdded] = useState(false);
   const [error, setError] = useState('');
+  const [cart, setCart] = useState<Map<number, number>>(new Map());
+
+  // read what is already in the cart in this browser
+  useEffect(() => {
+    const update = () => {
+      try {
+        const lines: { variant_id: number; qty: number }[] = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+        setCart(new Map(lines.map((l) => [Number(l.variant_id), Number(l.qty)])));
+      } catch { setCart(new Map()); }
+    };
+    update();
+    window.addEventListener('storage', update);
+    window.addEventListener('focus', update);
+    return () => { window.removeEventListener('storage', update); window.removeEventListener('focus', update); };
+  }, [added]);
+
+  const inCart = (id: number) => cart.get(id) ?? 0;
+  const leftOf = (v: Variant) => Math.max(v.available - inCart(v.id), 0);
 
   const selected = variants.find((v) => (isShoe ? v.size === size : true) && v.colour === colour);
   const maxQty = selected ? Math.min(selected.available, MAX_PER_ORDER) : 0;
@@ -46,6 +65,7 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
       localStorage.setItem(CART_KEY, JSON.stringify(cart));
 
       setAdded({ qty: newQty - before, total: newQty, limited: before + qty > maxQty });
+      setQty(1);
       setJustAdded(true);
       setTimeout(() => setJustAdded(false), 2500);
     } catch {
@@ -53,10 +73,15 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
     }
   }
 
-  const stockText = !selected ? '' : selected.available <= 0 ? 'Out of stock'
-    : selected.available <= 5 ? `Only ${selected.available} left` : 'In stock';
-  const stockColour = !selected ? '' : selected.available <= 0 ? 'bg-stone-400'
-    : selected.available <= 5 ? 'bg-amber-500' : 'bg-emerald-600';
+  const leftNow = selected ? leftOf(selected) : 0;
+  const allInCart = !!selected && selected.available > 0 && leftNow === 0;
+  const stockText = !selected ? '' : allInCart ? `All ${selected.available} available are already in your cart`
+    : leftNow <= 0 ? 'Out of stock'
+    : leftNow <= 5 ? `Only ${leftNow} left in stock` : `${leftNow} in stock`;
+  const stockColour = !selected ? '' : leftNow <= 0 ? 'bg-stone-400'
+    : leftNow <= 5 ? 'bg-amber-500' : 'bg-emerald-600';
+  const canAdd = !!selected && leftNow > 0;
+  const qtyMax = Math.max(1, Math.min(leftNow, maxQty - (selected ? inCart(selected.id) : 0)));
 
   return (
     <div className="mt-8 space-y-6">
@@ -84,7 +109,7 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
           <div className="flex flex-wrap gap-2">
             {sizes.map((s) => {
               const v = variants.find((x) => x.size === s && x.colour === colour);
-              const out = !v || v.available <= 0;
+              const out = !v || leftOf(v) <= 0;
               return (
                 <button key={s} type="button" disabled={out} title={out ? 'Out of stock' : undefined}
                   onClick={() => choose(() => setSize(s))}
@@ -110,13 +135,13 @@ export default function ProductOptions({ variants, isShoe }: { variants: Variant
           <button type="button" aria-label="Less" disabled={qty <= 1} onClick={() => setQty(qty - 1)}
             className="h-12 w-11 rounded-full text-lg text-stone-700 hover:bg-stone-100 disabled:opacity-30">&minus;</button>
           <span className="w-8 text-center text-sm font-medium">{qty}</span>
-          <button type="button" aria-label="More" disabled={qty >= maxQty} onClick={() => setQty(qty + 1)}
+          <button type="button" aria-label="More" disabled={qty >= qtyMax} onClick={() => setQty(qty + 1)}
             className="h-12 w-11 rounded-full text-lg text-stone-700 hover:bg-stone-100 disabled:opacity-30">+</button>
         </div>
-        <button type="button" onClick={addToCart} disabled={!!selected && selected.available <= 0}
+        <button type="button" onClick={addToCart} disabled={!!selected && !canAdd}
           className={`flex-1 rounded-full px-6 text-sm font-semibold text-white transition duration-300 disabled:cursor-not-allowed disabled:bg-stone-300 ${
             justAdded ? 'bg-emerald-600' : 'bg-stone-900 hover:bg-rose-700'}`}>
-          {selected && selected.available <= 0 ? 'Out of stock' : justAdded ? '✓ Added to cart' : 'Add to cart'}
+          {justAdded ? '✓ Added to cart' : selected && allInCart ? 'All in your cart' : selected && !canAdd ? 'Out of stock' : 'Add to cart'}
         </button>
       </div>
 

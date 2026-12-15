@@ -2,7 +2,7 @@
 // Interactive part of the home page: hero, service strip, category cards,
 // and a product grid with tabs, search, filters (size, colour, price range, on sale, in stock)
 // and sorting (featured, newest, best-selling, price) - Annexe A1.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Price from './Price';
 import HeroSlider from './HeroSlider';
@@ -12,7 +12,20 @@ export type ShopProduct = {
   id: number; code: string; name: string; price: number; salePrice: number | null;
   type: string; categoryId: number; categoryName: string; mainCategoryId: number; available: number; image: string | null;
   sizes: string[]; colours: string[]; createdAt: string; sold: number;
+  variants: { id: number; available: number }[];
 };
+
+const CART_KEY = 'metro_cart';
+
+// read the cart saved in this browser: variant id -> quantity
+function readCart(): Map<number, number> {
+  try {
+    const lines: { variant_id: number; qty: number }[] = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+    return new Map(lines.map((l) => [Number(l.variant_id), Number(l.qty)]));
+  } catch {
+    return new Map();
+  }
+}
 
 // A1: price ranges (in PKR, the shop's base currency)
 const PRICE_BANDS = [
@@ -59,6 +72,27 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
   const [size, setSize] = useState('');
   const [colour, setColour] = useState('');
   const [band, setBand] = useState('any');
+  const [cart, setCart] = useState<Map<number, number>>(new Map());
+
+  // tutor feedback: stock shown must take away what is already in this customer's cart
+  useEffect(() => {
+    const update = () => setCart(readCart());
+    update();
+    window.addEventListener('storage', update);
+    window.addEventListener('focus', update);
+    const t = setInterval(update, 1000);
+    return () => { window.removeEventListener('storage', update); window.removeEventListener('focus', update); clearInterval(t); };
+  }, []);
+
+  // what this customer can still add = stock - what is already in their cart
+  const leftFor = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const p of products) {
+      m.set(p.id, p.variants.reduce((sum, v) => sum + Math.max(v.available - (cart.get(v.id) ?? 0), 0), 0));
+    }
+    return m;
+  }, [products, cart]);
+  const left = (p: ShopProduct) => leftFor.get(p.id) ?? p.available;
 
   const mains = categories.filter((c) => c.parent_id === null);
 
@@ -73,7 +107,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
     const list = products.filter((p) =>
       (tab === 'all' || p.mainCategoryId === tab) &&
       (!saleOnly || p.salePrice !== null) &&
-      (!inStockOnly || p.available > 0) &&
+      (!inStockOnly || left(p) > 0) &&
       (size === '' || p.sizes.includes(size)) &&
       (colour === '' || p.colours.includes(colour)) &&
       (() => { const b = PRICE_BANDS.find((x) => x.id === band)!; const pr = p.salePrice ?? p.price; return pr >= b.min && pr < b.max; })() &&
@@ -85,8 +119,9 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
     if (sort === 'newest') list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     if (sort === 'best') list.sort((a, b) => b.sold - a.sold);
     // A12: products with no stock always go to the end
-    return list.sort((a, b) => Number(a.available === 0) - Number(b.available === 0));
-  }, [products, tab, search, saleOnly, inStockOnly, sort, size, colour, band]);
+    return list.sort((a, b) => Number(left(a) === 0) - Number(left(b) === 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, tab, search, saleOnly, inStockOnly, sort, size, colour, band, leftFor]);
 
   function goToShop() {
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
@@ -253,8 +288,10 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
         ) : (
           <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
             {shown.map((p) => {
-              const out = p.available === 0;
-              const low = !out && p.available <= 5;
+              const n = left(p);
+              const out = n === 0;
+              const allInCart = out && p.available > 0; // stock exists, but this customer already has all of it
+              const low = !out && n <= 5;
               return (
                 <Link key={p.id} href={`/product/${p.code}`} className="group block">
                   <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-stone-100">
@@ -269,7 +306,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
                       <span className="absolute left-3 top-3 rounded-full bg-rose-700 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Sale</span>
                     )}
                     {out && (
-                      <span className="absolute left-3 top-3 rounded-full bg-stone-900/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Sold out</span>
+                      <span className="absolute left-3 top-3 rounded-full bg-stone-900/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">{allInCart ? 'All in your cart' : 'Sold out'}</span>
                     )}
                     <span className="absolute inset-x-3 bottom-3 translate-y-2 rounded-full bg-white/95 py-2 text-center text-xs font-semibold text-stone-900 opacity-0 shadow transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
                       View details
@@ -284,7 +321,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500">
                     <span className={`h-1.5 w-1.5 rounded-full ${out ? 'bg-stone-400' : low ? 'bg-amber-500' : 'bg-emerald-600'}`} />
-                    {out ? 'Out of stock' : low ? `Only ${p.available} left in stock` : `${p.available} in stock`}
+                    {allInCart ? 'All available stock is in your cart' : out ? 'Out of stock' : low ? `Only ${n} left in stock` : `${n} in stock`}
                   </p>
                 </Link>
               );

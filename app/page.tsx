@@ -58,6 +58,8 @@ export default async function HomePage() {
       categoryName: sub?.name ?? '',
       mainCategoryId: sub?.parent_id ?? sub?.id ?? 0,
       available: variants.reduce((sum, v) => sum + availableOfVariant(v.stock), 0),
+      // per size / colour, so the shop can take away what is already in the customer's cart
+      variants: variants.map((v) => ({ id: v.id, available: availableOfVariant(v.stock) })),
       image: p.image_url ?? null,
       // A1 filters: only sizes / colours that can actually be bought
       sizes: [...new Set(inStock.map((v) => v.size).filter((s): s is string => !!s))],
