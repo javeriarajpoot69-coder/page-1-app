@@ -1,10 +1,12 @@
 // Product page: details, price and size / colour options with live stock.
+
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/server';
 import Price from '@/app/components/Price';
 import ProductOptions from './option';
+import WishlistButton from '@/app/components/WishlistButton';
 
 type StockRow = { on_hand: number; reserved: number };
 
@@ -101,6 +103,7 @@ export default async function ProductPage({ params }: { params: Promise<{ code: 
 
           {p.description && <p className="mt-4 text-gray-700">{p.description}</p>}
 
+     <WishlistButton productCode={p.product_code} />     
           <ProductOptions variants={variants} isShoe={p.product_type === 'shoe'} />
 
           {p.product_type === 'shoe' && (

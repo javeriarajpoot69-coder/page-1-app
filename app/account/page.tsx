@@ -28,6 +28,12 @@ const STATUS_TEXT: Record<string, string> = {
   refunded: 'Refunded',
 };
 
+const ROLE_NAME: Record<string, string> = {
+  order_handler: 'Order Handler',
+  warehouse: 'Warehouse / Dispatch',
+  admin: 'Administrator',
+};
+
 export default async function AccountPage() {
   await connection(); // always show the latest orders, so build this page fresh
   const supabase = await createClient();
@@ -41,6 +47,8 @@ export default async function AccountPage() {
       .order('created_at', { ascending: false }).limit(10),
   ]);
 
+  const role = profile?.role ?? 'customer';
+  const isStaff = role !== 'customer';
   const fullName = profile?.full_name || 'Customer';
   const tier = profile?.loyalty_tier || 'Bronze';
   const region = profile?.region === 'UK' ? 'United Kingdom (GBP)' : 'Pakistan (PKR)';
@@ -143,6 +151,26 @@ export default async function AccountPage() {
 
         {/* ---------- Right: details ---------- */}
         <aside className="space-y-6">
+          {/* ---------- Staff only: admin panel / orders dashboard ---------- */}
+          {isStaff && (
+            <div className="rounded-2xl bg-stone-900 p-6 text-white">
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-rose-300">{ROLE_NAME[role] ?? 'Staff'}</p>
+              <h2 className="mt-2 font-serif text-xl">Shop management</h2>
+              <div className="mt-4 flex flex-col gap-3">
+                {role === 'admin' && (
+                  <Link href="/admin"
+                    className="rounded-full bg-white px-5 py-2.5 text-center text-sm font-semibold text-stone-900 transition hover:bg-rose-100">
+                    Admin panel: add, edit and hide products
+                  </Link>
+                )}
+                <Link href="/staff"
+                  className="rounded-full border border-white/30 px-5 py-2.5 text-center text-sm font-semibold transition hover:bg-white hover:text-stone-900">
+                  Orders dashboard
+                </Link>
+              </div>
+            </div>
+          )}
+
           <div className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
             <h2 className="font-serif text-xl text-stone-900">Account details</h2>
             <dl className="mt-4 space-y-4">
@@ -153,11 +181,16 @@ export default async function AccountPage() {
                 </div>
               ))}
             </dl>
+            <Link href="/account/details"
+              className="mt-5 inline-block rounded-full px-4 py-2 text-xs font-semibold text-stone-700 ring-1 ring-stone-300 transition hover:bg-stone-900 hover:text-white">
+              Edit details &amp; addresses
+            </Link>
           </div>
 
           <div className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
             <h2 className="font-serif text-xl text-stone-900">Quick links</h2>
             <div className="mt-4 flex flex-col gap-3 text-sm">
+              <Link href="/wishlist" className="text-stone-700 hover:text-rose-700">My wishlist &rarr;</Link>
               <Link href="/cart" className="text-stone-700 hover:text-rose-700">View my cart &rarr;</Link>
               <Link href="/#shop" className="text-stone-700 hover:text-rose-700">Browse products &rarr;</Link>
               <div className="border-t border-stone-200 pt-3"><LogoutButton /></div>
