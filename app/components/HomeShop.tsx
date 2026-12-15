@@ -1,6 +1,7 @@
 'use client';
 // Interactive part of the home page: hero, service strip, category cards,
-// and a product grid with tabs, search, "on sale" / "in stock only" filters and sorting.
+// and a product grid with tabs, search, filters (size, colour, price range, on sale, in stock)
+// and sorting (featured, newest, best-selling, price) - Annexe A1.
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Price from './Price';
@@ -10,6 +11,22 @@ export type ShopCategory = { id: number; name: string; slug: string; parent_id: 
 export type ShopProduct = {
   id: number; code: string; name: string; price: number; salePrice: number | null;
   type: string; categoryId: number; categoryName: string; mainCategoryId: number; available: number; image: string | null;
+  sizes: string[]; colours: string[]; createdAt: string; sold: number;
+};
+
+// A1: price ranges (in PKR, the shop's base currency)
+const PRICE_BANDS = [
+  { id: 'any', name: 'Any price', min: 0, max: Infinity },
+  { id: 'u5', name: 'Under Rs 5,000', min: 0, max: 5000 },
+  { id: '5-10', name: 'Rs 5,000 – 10,000', min: 5000, max: 10000 },
+  { id: '10-15', name: 'Rs 10,000 – 15,000', min: 10000, max: 15000 },
+  { id: 'o15', name: 'Over Rs 15,000', min: 15000, max: Infinity },
+];
+const SIZE_ORDER = ['36', '37', '38', '39', '40', '41', 'S', 'M', 'L'];
+const COLOUR_DOT: Record<string, string> = {
+  Black: '#1c1917', Beige: '#d6c3a5', Tan: '#b07b4f', Brown: '#6b4226', White: '#ffffff', Red: '#b91c1c',
+  Maroon: '#7f1d1d', Gold: '#c9a227', Silver: '#c0c0c0', Pink: '#f4a6b8', Blue: '#1e40af', Navy: '#1e2a4a',
+  Green: '#166534', Grey: '#9ca3af', Gray: '#9ca3af', Cream: '#f3ead3', Nude: '#e3bc9a', Multi: 'conic-gradient(#b91c1c,#c9a227,#166534,#1e40af,#b91c1c)',
 };
 
 const CATEGORY_IMAGE: Record<string, string> = {
@@ -39,8 +56,17 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
   const [saleOnly, setSaleOnly] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState('featured');
+  const [size, setSize] = useState('');
+  const [colour, setColour] = useState('');
+  const [band, setBand] = useState('any');
 
   const mains = categories.filter((c) => c.parent_id === null);
+
+  // sizes and colours on offer in the current tab
+  const inTab = products.filter((p) => tab === 'all' || p.mainCategoryId === tab);
+  const allSizes = [...new Set(inTab.flatMap((p) => p.sizes))]
+    .sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  const allColours = [...new Set(inTab.flatMap((p) => p.colours))].sort();
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -48,14 +74,19 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
       (tab === 'all' || p.mainCategoryId === tab) &&
       (!saleOnly || p.salePrice !== null) &&
       (!inStockOnly || p.available > 0) &&
+      (size === '' || p.sizes.includes(size)) &&
+      (colour === '' || p.colours.includes(colour)) &&
+      (() => { const b = PRICE_BANDS.find((x) => x.id === band)!; const pr = p.salePrice ?? p.price; return pr >= b.min && pr < b.max; })() &&
       (q === '' || p.name.toLowerCase().includes(q) || p.categoryName.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)),
     );
     const price = (p: ShopProduct) => p.salePrice ?? p.price;
     if (sort === 'low') list.sort((a, b) => price(a) - price(b));
     if (sort === 'high') list.sort((a, b) => price(b) - price(a));
+    if (sort === 'newest') list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (sort === 'best') list.sort((a, b) => b.sold - a.sold);
     // A12: products with no stock always go to the end
     return list.sort((a, b) => Number(a.available === 0) - Number(b.available === 0));
-  }, [products, tab, search, saleOnly, inStockOnly, sort]);
+  }, [products, tab, search, saleOnly, inStockOnly, sort, size, colour, band]);
 
   function goToShop() {
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
@@ -63,6 +94,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
 
   function clearFilters() {
     setTab('all'); setSearch(''); setSaleOnly(false); setInStockOnly(false); setSort('featured');
+    setSize(''); setColour(''); setBand('any');
   }
 
   return (
@@ -137,7 +169,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
 
         <div className="mb-6 flex gap-6 border-b border-stone-200">
           {[{ id: 'all' as const, name: 'All' }, ...mains].map((t) => (
-            <button key={t.id} type="button" onClick={() => setTab(t.id)}
+            <button key={t.id} type="button" onClick={() => { setTab(t.id); setSize(''); setColour(''); }}
               className={`-mb-px border-b-2 pb-3 text-sm font-medium transition ${
                 tab === t.id ? 'border-rose-700 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-900'
               }`}>
@@ -160,10 +192,53 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
           <select value={sort} onChange={(e) => setSort(e.target.value)}
             className="rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-stone-900">
             <option value="featured">Sort: Featured</option>
+            <option value="newest">Newest first</option>
+            <option value="best">Best-selling</option>
             <option value="low">Price: low to high</option>
             <option value="high">Price: high to low</option>
           </select>
           <span className="ml-auto text-sm text-stone-500">{shown.length} {shown.length === 1 ? 'item' : 'items'}</span>
+        </div>
+
+        {/* ---------- A1 filters: price range, size, colour ---------- */}
+        <div className="mb-8 space-y-4 rounded-2xl bg-white p-5 ring-1 ring-stone-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-20 text-xs font-semibold uppercase tracking-widest text-stone-500">Price</span>
+            {PRICE_BANDS.map((b) => (
+              <button key={b.id} type="button" onClick={() => setBand(b.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium ring-1 transition ${band === b.id ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-700 ring-stone-300 hover:ring-stone-900'}`}>
+                {b.name}
+              </button>
+            ))}
+          </div>
+          {allSizes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-20 text-xs font-semibold uppercase tracking-widest text-stone-500">Size</span>
+              {allSizes.map((s) => (
+                <button key={s} type="button" onClick={() => setSize(size === s ? '' : s)}
+                  className={`h-9 min-w-[2.25rem] rounded-full px-3 text-xs font-semibold ring-1 transition ${size === s ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-700 ring-stone-300 hover:ring-stone-900'}`}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          {allColours.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-20 text-xs font-semibold uppercase tracking-widest text-stone-500">Colour</span>
+              {allColours.map((c) => (
+                <button key={c} type="button" onClick={() => setColour(colour === c ? '' : c)}
+                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${colour === c ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-700 ring-stone-300 hover:ring-stone-900'}`}>
+                  <span className="h-3.5 w-3.5 rounded-full ring-1 ring-stone-300" style={{ background: COLOUR_DOT[c] ?? '#d6d3d1' }} />
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+          {(size || colour || band !== 'any' || saleOnly || inStockOnly || search) && (
+            <button type="button" onClick={clearFilters} className="text-xs font-semibold text-rose-700 underline-offset-4 hover:underline">
+              Clear all filters
+            </button>
+          )}
         </div>
 
         {shown.length === 0 ? (
@@ -209,7 +284,7 @@ export default function HomeShop({ categories, products }: { categories: ShopCat
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500">
                     <span className={`h-1.5 w-1.5 rounded-full ${out ? 'bg-stone-400' : low ? 'bg-amber-500' : 'bg-emerald-600'}`} />
-                    {out ? 'Out of stock' : low ? `Only ${p.available} left` : 'In stock'}
+                    {out ? 'Out of stock' : low ? `Only ${p.available} left in stock` : `${p.available} in stock`}
                   </p>
                 </Link>
               );

@@ -3,6 +3,7 @@
 // Log-in page (Annexe A2). Supabase Auth checks the password (stored hashed).
 // After logging in the customer goes back to the page they came from
 // (for example /login?next=/checkout), or to their account.
+// Security (A2 / A14): after 5 wrong passwords the account is locked for 15 minutes.
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -28,20 +29,44 @@ export default function LoginPage() {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
     setBusy(true);
-    const { error: loginError } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password,
-    });
-    setBusy(false);
+
+    // 1. is this account locked?
+    const { data: minutesLeft } = await supabase.rpc('login_lock_status', { p_email: cleanEmail });
+    if (Number(minutesLeft) > 0) {
+      setBusy(false);
+      setError(`This account is locked after 5 wrong passwords. Please try again in ${minutesLeft} minute${Number(minutesLeft) === 1 ? '' : 's'}, or reset your password.`);
+      return;
+    }
+
+    // 2. check the password with Supabase Auth
+    const { error: loginError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
 
     if (loginError) {
       const msg = loginError.message.toLowerCase();
-      setError(msg.includes('confirm')
-        ? 'Please verify your email address first. Check your inbox for the link.'
-        : 'Incorrect email or password.');
+      if (msg.includes('confirm')) {
+        setBusy(false);
+        setError('Please verify your email address first. Check your inbox for the link.');
+        return;
+      }
+      // 3. count the wrong password
+      const { data: triesLeft } = await supabase.rpc('login_failed', { p_email: cleanEmail });
+      setBusy(false);
+      const left = Number(triesLeft);
+      if (left === 0) {
+        setError('Too many wrong passwords. This account is now locked for 15 minutes. You can reset your password with "Forgot password?".');
+      } else if (left <= 2) {
+        setError(`Incorrect email or password. ${left} ${left === 1 ? 'try' : 'tries'} left before the account is locked for 15 minutes.`);
+      } else {
+        setError('Incorrect email or password.');
+      }
       return;
     }
+
+    // 4. correct password: clear the counter
+    await supabase.rpc('login_succeeded', { p_email: cleanEmail });
+    setBusy(false);
 
     // only allow going back to a page on this site
     const next = new URLSearchParams(window.location.search).get('next');
