@@ -20,9 +20,9 @@ export function availableOf(stock: StockRow | StockRow[] | null | undefined): nu
   return Math.max(row.on_hand - row.reserved, 0);
 }
 
-// FR19: Out of stock at 0, "Only X left" at 1-5, otherwise In stock
+// FR19: Out of stock at 0, "Only X left" at 1-5, otherwise the exact count ("23 in stock")
 export function stockLabel(available: number): { text: string; className: string } {
   if (available <= 0) return { text: 'Out of stock', className: 'text-gray-500' };
-  if (available <= 5) return { text: `Only ${available} left`, className: 'text-amber-700' };
-  return { text: 'In stock', className: 'text-green-700' };
+  if (available <= 5) return { text: `Only ${available} left in stock`, className: 'text-amber-700' };
+  return { text: `${available} in stock`, className: 'text-green-700' };
 }

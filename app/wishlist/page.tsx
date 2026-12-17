@@ -13,14 +13,22 @@ type Item = {
   added_at: string;
   products: {
     product_code: string; name: string; price_pkr: number; sale_price_pkr: number | null; image_url: string | null;
-    variants: { stock: StockRow | StockRow[] | null }[] | null;
+    variants: { id: number; stock: StockRow | StockRow[] | null }[] | null;
   } | null;
 };
 
-function stockOf(p: NonNullable<Item['products']>): number {
+// what this customer can still buy = stock - what is already in their cart (same as the home page)
+function readCart(): Map<number, number> {
+  try {
+    const lines: { variant_id: number; qty: number }[] = JSON.parse(localStorage.getItem('metro_cart') || '[]');
+    return new Map(lines.map((l) => [Number(l.variant_id), Number(l.qty)]));
+  } catch { return new Map(); }
+}
+function stockOf(p: NonNullable<Item['products']>, cart: Map<number, number>): number {
   return (p.variants ?? []).reduce((sum, v) => {
     const rows = Array.isArray(v.stock) ? v.stock : v.stock ? [v.stock] : [];
-    return sum + rows.reduce((t, s) => t + Math.max(s.on_hand - s.reserved, 0), 0);
+    const avail = rows.reduce((t, s) => t + Math.max(s.on_hand - s.reserved, 0), 0);
+    return sum + Math.max(avail - (cart.get(v.id) ?? 0), 0);
   }, 0);
 }
 
@@ -29,10 +37,12 @@ export default function WishlistPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
+  const [cart, setCart] = useState<Map<number, number>>(new Map());
+  useEffect(() => { setCart(readCart()); }, []);
 
   const load = useCallback(async (uid: string) => {
     const { data } = await supabase.from('wishlists')
-      .select('product_id, added_at, products(product_code, name, price_pkr, sale_price_pkr, image_url, variants(stock(on_hand, reserved)))')
+      .select('product_id, added_at, products(product_code, name, price_pkr, sale_price_pkr, image_url, variants(id, stock(on_hand, reserved)))')
       .eq('customer_id', uid)
       .order('added_at', { ascending: false });
     // a product that was hidden by the shop comes back empty, so leave it out
@@ -88,7 +98,7 @@ export default function WishlistPage() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {visible.map((i) => {
               const p = i.products!;
-              const available = stockOf(p);
+              const available = stockOf(p, cart);
               return (
                 <div key={i.product_id} className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200">
                   <Link href={`/product/${p.product_code}`} className="flex aspect-square items-center justify-center bg-stone-100 p-2">
