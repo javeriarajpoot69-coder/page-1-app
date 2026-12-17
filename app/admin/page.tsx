@@ -22,7 +22,7 @@ type Product = {
   material: string | null; fit: string | null; care: string | null; created_at: string;
   variants: Variant[] | null;
 };
-type Movement = { id: number; change_qty: number; reason: string; note: string | null; created_at: string; variants: { sku: string } | { sku: string }[] | null };
+type Movement = { id: number; change_qty: number; reserved_qty: number; reason: string; note: string | null; order_number: string | null; created_at: string; variants: { sku: string } | { sku: string }[] | null };
 type UserRow = { id: string; full_name: string | null; email: string; role: string; created_at: string };
 type ReportOrder = {
   id: number; status: string; currency: 'PKR' | 'GBP'; rate_pkr_per_gbp: number | null; created_at: string;
@@ -135,7 +135,7 @@ export default function AdminPage() {
 
   const loadMovements = useCallback(async () => {
     const { data } = await supabase.from('stock_movements')
-      .select('id, change_qty, reason, note, created_at, variants(sku)')
+      .select('id, change_qty, reserved_qty, reason, note, order_number, created_at, variants(sku)')
       .order('created_at', { ascending: false }).limit(15);
     setMovements((data ?? []) as Movement[]);
   }, [supabase]);
@@ -597,11 +597,14 @@ export default function AdminPage() {
             )}
 
             {/* recent movements (audit trail) */}
-            <h3 className="mb-3 mt-10 font-serif text-xl text-stone-900">Recent stock changes</h3>
+            <h3 className="mt-10 font-serif text-xl text-stone-900">Recent stock changes</h3>
+            <p className="mb-3 mt-1 text-xs text-stone-500">
+              On hand = pairs or pieces in the shop. Reserved = held for an order that is not confirmed yet (released if it is cancelled, taken from on hand when it is confirmed).
+            </p>
             <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-stone-200">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-stone-50 text-left text-[11px] uppercase tracking-widest text-stone-500">
-                  <tr><th className="px-4 py-3">When</th><th className="px-4 py-3">SKU</th><th className="px-4 py-3">Reason</th><th className="px-4 py-3 text-right">Change</th><th className="px-4 py-3">Note</th></tr>
+                  <tr><th className="px-4 py-3">When</th><th className="px-4 py-3">SKU</th><th className="px-4 py-3">Reason</th><th className="px-4 py-3 text-right">On hand</th><th className="px-4 py-3 text-right">Reserved</th><th className="px-4 py-3">Order / note</th></tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {movements.map((m) => (
@@ -609,11 +612,16 @@ export default function AdminPage() {
                       <td className="px-4 py-2.5 text-stone-600">{new Date(m.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                       <td className="px-4 py-2.5 font-mono text-xs">{one(m.variants)?.sku ?? ''}</td>
                       <td className="px-4 py-2.5">{REASON_NAME[m.reason] ?? m.reason}</td>
-                      <td className={`px-4 py-2.5 text-right tabular-nums ${m.change_qty < 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{m.change_qty > 0 ? `+${m.change_qty}` : m.change_qty}</td>
-                      <td className="px-4 py-2.5 text-stone-600">{m.note ?? ''}</td>
+                      {/* on hand = pairs in the shop; reserved = held for an order that is not confirmed yet */}
+                      {[m.change_qty, m.reserved_qty].map((q, i) => (
+                        <td key={i} className={`px-4 py-2.5 text-right tabular-nums ${q < 0 ? 'text-amber-700' : q > 0 ? 'text-emerald-700' : 'text-stone-400'}`}>
+                          {q === 0 ? '—' : q > 0 ? `+${q}` : q}
+                        </td>
+                      ))}
+                      <td className="px-4 py-2.5 text-stone-600">{[m.order_number, m.note].filter(Boolean).join(' · ')}</td>
                     </tr>
                   ))}
-                  {movements.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-stone-500">No stock changes yet.</td></tr>}
+                  {movements.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-stone-500">No stock changes yet.</td></tr>}
                 </tbody>
               </table>
             </div>
